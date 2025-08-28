@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run tests
+        env:
+          # In CI we don't download Kaggle dataset; skip preprocessing test if missing
+          PYTHONPATH: .
+        run: |
+          # Create fake minimal CSV for tests if needed to avoid network
+          mkdir -p data/raw
+          echo "Time,${{ join(matrix.v, ',') }},Amount,Class" > data/raw/creditcard.csv || true
+          # We won't craft a full valid CSV here; instead run the API test only
+          pytest -q tests/test_api.py
+
+      - name: Build Docker image
+        run: docker build -t fraud-detection:ci .
+
+      - name: Login to DockerHub
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push Docker image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/fraud-detection:latest

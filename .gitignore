@@ -1,0 +1,22 @@
+# Virtual environment
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Data (too large for GitHub)
+data/raw/
+data/processed/
+
+# MLflow logs & model artifacts
+mlruns/
+artifacts/
+reports/
+logs/
+
+# Build / editor junk
+dist/
+build/
+*.log
+.vscode/

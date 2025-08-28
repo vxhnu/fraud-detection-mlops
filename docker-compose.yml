@@ -1,0 +1,35 @@
+version: "3.9"
+
+services:
+  mlflow:
+    image: python:3.10-slim
+    container_name: mlflow
+    working_dir: /app
+    volumes:
+      - ./mlruns:/app/mlruns
+      - ./artifacts:/app/artifacts
+      - mlflow_artifacts:/mlflow/artifacts
+    ports:
+      - "5000:5000"
+    command: >
+      sh -c "pip install --no-cache-dir mlflow==2.12.1 &&
+             mlflow server
+             --host 0.0.0.0
+             --port 5000
+             --backend-store-uri sqlite:///mlflow.db
+             --default-artifact-root /mlflow/artifacts"
+  api:
+    build: .
+    container_name: fraud_api
+    environment:
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - MODEL_REGISTRY_NAME=FraudDetection
+    ports:
+      - "8000:8000"
+    depends_on:
+      - mlflow
+    command: >
+      uvicorn src.serve.app:app --host 0.0.0.0 --port 8000
+
+volumes:
+  mlflow_artifacts:
